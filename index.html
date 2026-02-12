@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Highland Journey - Planeador de Viagem Escócia</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;900&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1a472a;
+            --primary-light: #2d5a3d;
+            --accent: #d4af37;
+            --accent-hover: #c4a02f;
+            --dark: #0f1419;
+            --text: #2c3e50;
+            --text-light: #6c757d;
+            --bg: #fdfbf7;
+            --bg-card: #ffffff;
+            --border: #e8e5df;
+            --visited: #2d6a3f;
+            --shadow: rgba(26, 71, 42, 0.1);
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        /* Login Screen */
+        .login-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10001;
+        }
+
+        .login-box {
+            background: white;
+            padding: 48px 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 420px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .login-logo {
+            font-family: 'Playfair Display', serif;
+            font-size: 36px;
+            font-weight: 900;
+            color: var(--primary);
+            margin-bottom: 12px;
+        }
+
+        .login-subtitle {
+            color: var(--text-light);
+            margin-bottom: 32px;
+            font-size: 15px;
+        }
+
+        .login-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 15px;
+            margin-bottom: 16px;
+            transition: all 0.3s;
+        }
+
+        .login-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 12px;
+        }
+
+        .login-btn:hover {
+            background: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+
+        .login-btn.google {
+            background: #4285f4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .login-btn.google:hover {
+            background: #357ae8;
+        }
+
+        .login-divider {
+            margin: 24px 0;
+            color: var(--text-light);
+            font-size: 13px;
+            position: relative;
+        }
+
+        .login-divider::before,
+        .login-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 40%;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .login-divider::before {
+            left: 0;
+        }
+
+        .login-divider::after {
+            right: 0;
+        }
+
+        .login-switch {
+            color: var(--text-light);
+            font-size: 14px;
+            margin-top: 20px;
+        }
+
+        .login-switch a {
+            color: var(--primary);
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .login-switch a:hover {
+            text-decoration: underline;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 420px;
+            background: var(--bg-card);
+            box-shadow: 4px 0 24px var(--shadow);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 1000;
+        }
+
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 32px 28px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .app-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .app-header h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+        .app-header .subtitle {
+            font-size: 14px;
+            opacity: 0.95;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            position: relative;
+        }
+
+        .user-info {
+            position: absolute;
+            top: 28px;
+            right: 28px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-email {
+            font-size: 11px;
+            opacity: 0.9;
+        }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            border: none;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .sync-badge {
+            position: absolute;
+            bottom: 28px;
+            right: 28px;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .sync-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .sync-dot.syncing {
+            background: #f59e0b;
+            animation: pulse 0.8s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.9); }
+        }
+
+        /* Trip Info */
+        .trip-info-section {
+            padding: 24px 28px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .trip-info-section label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-light);
+            margin-bottom: 8px;
+        }
+
+        .trip-info-section input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: 'Playfair Display', serif;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            background: var(--bg);
+        }
+
+        .trip-info-section input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(26, 71, 42, 0.1);
+        }
+
+        /* Search */
+        .search-section {
+            padding: 24px 28px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+        }
+
+        .search-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-light);
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .search-container {
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 48px 14px 16px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+
+        .search-icon {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-light);
+            pointer-events: none;
+        }
+
+        .search-suggestions {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 8px 24px var(--shadow);
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+
+        .search-suggestions.active {
+            display: block;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background: var(--bg);
+        }
+
+        .suggestion-name {
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .suggestion-address {
+            font-size: 13px;
+            color: var(--text-light);
+        }
+
+        .map-hint {
+            margin-top: 12px;
+            padding: 12px;
+            background: linear-gradient(135deg, rgba(26, 71, 42, 0.05) 0%, rgba(26, 71, 42, 0.1) 100%);
+            border-left: 3px solid var(--primary);
+            border-radius: 6px;
+            font-size: 13px;
+            color: var(--text);
+        }
+
+        /* Days Tabs */
+        .days-tabs {
+            display: flex;
+            overflow-x: auto;
+            border-bottom: 2px solid var(--border);
+            padding: 0 28px;
+            background: var(--bg-card);
+        }
+
+        .days-tabs::-webkit-scrollbar {
+            height: 4px;
+        }
+
+        .days-tabs::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        .days-tabs::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 2px;
+        }
+
+        .day-tab {
+            padding: 16px 20px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-light);
+            white-space: nowrap;
+            position: relative;
+            transition: all 0.3s ease;
+            font-family: 'Lato', sans-serif;
+        }
+
+        .day-tab:hover {
+            color: var(--primary);
+        }
+
+        .day-tab.active {
+            color: var(--primary);
+        }
+
+        .day-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--primary);
+        }
+
+        .add-day-btn {
+            padding: 16px 20px;
+            border: none;
+            background: none;
+            color: var(--accent);
+            cursor: pointer;
+            font-size: 20px;
+            transition: transform 0.2s;
+        }
+
+        .add-day-btn:hover {
+            transform: scale(1.1);
+        }
+
+        /* Itinerary */
+        .itinerary-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .itinerary-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .itinerary-container::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        .itinerary-container::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 3px;
+        }
+
+        .location-card {
+            padding: 20px 28px;
+            border-bottom: 1px solid var(--border);
+            cursor: move;
+            transition: all 0.3s ease;
+            background: var(--bg-card);
+            position: relative;
+        }
+
+        .location-card:hover {
+            background: var(--bg);
+            box-shadow: inset 4px 0 0 var(--primary);
+        }
+
+        .location-card.dragging {
+            opacity: 0.4;
+        }
+
+        .location-card.visited {
+            background: linear-gradient(90deg, rgba(45, 106, 63, 0.05) 0%, transparent 100%);
+            border-left: 4px solid var(--visited);
+        }
+
+        .location-header {
+            display: flex;
+            align-items: start;
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+
+        .location-number {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px var(--shadow);
+        }
+
+        .location-card.visited .location-number {
+            background: linear-gradient(135deg, var(--visited) 0%, #3d7a4f 100%);
+        }
+
+        .location-content {
+            flex: 1;
+        }
+
+        .location-name {
+            font-family: 'Playfair Display', serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+
+        .location-card.visited .location-name {
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+
+        .location-address {
+            font-size: 13px;
+            color: var(--text-light);
+            line-height: 1.5;
+        }
+
+        .location-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .location-btn {
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .location-btn:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .location-btn.visited-btn {
+            flex: 1;
+        }
+
+        .location-btn.remove-btn {
+            color: #dc3545;
+            border-color: #dc3545;
+        }
+
+        .location-btn.remove-btn:hover {
+            background: #dc3545;
+            color: white;
+        }
+
+        .empty-day {
+            padding: 60px 28px;
+            text-align: center;
+            color: var(--text-light);
+        }
+
+        .empty-day-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        .empty-day-text {
+            font-size: 15px;
+            font-weight: 300;
+        }
+
+        /* Stats Footer */
+        .stats-footer {
+            padding: 20px 28px;
+            border-top: 2px solid var(--border);
+            background: var(--bg);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-light);
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .action-btn {
+            padding: 12px;
+            border: 2px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .action-btn:hover {
+            background: var(--primary);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow);
+        }
+
+        .action-btn.primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .action-btn.primary:hover {
+            background: var(--primary-light);
+        }
+
+        .action-btn.google-maps {
+            background: #4285f4;
+            border-color: #4285f4;
+            color: white;
+            grid-column: 1 / -1;
+        }
+
+        .action-btn.google-maps:hover {
+            background: #357ae8;
+        }
+
+        /* Map */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px var(--shadow);
+            z-index: 1000;
+            font-size: 13px;
+            color: var(--text);
+            border: 2px solid var(--border);
+        }
+
+        .map-overlay-title {
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 11px;
+            color: var(--text-light);
+        }
+
+        .map-overlay-section {
+            margin-bottom: 16px;
+        }
+
+        .map-overlay-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .map-mode-toggle {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .map-mode-btn {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex: 1;
+        }
+
+        .map-mode-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Loading */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(253, 251, 247, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            backdrop-filter: blur(4px);
+        }
+
+        .loading-content {
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid var(--border);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-family: 'Playfair Display', serif;
+            font-size: 18px;
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        /* Custom Map Marker */
+        .custom-map-marker {
+            background: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 13px;
+            box-shadow: 0 2px 12px var(--shadow);
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            white-space: nowrap;
+        }
+
+        .custom-map-marker.visited {
+            background: var(--visited);
+            color: white;
+            border-color: var(--visited);
+        }
+
+        /* Hide Leaflet Routing Machine default UI */
+        .leaflet-routing-container {
+            display: none;
+        }
+
+        /* Route Info Box */
+        .route-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: white;
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px var(--shadow);
+            z-index: 1000;
+            border: 2px solid var(--border);
+            display: none;
+        }
+
+        .route-info.active {
+            display: block;
+        }
+
+        .route-info-title {
+            font-weight: 700;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 11px;
+            color: var(--text-light);
+        }
+
+        .route-stats {
+            display: flex;
+            gap: 20px;
+        }
+
+        .route-stat {
+            flex: 1;
+        }
+
+        .route-stat-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .route-stat-label {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-top: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 968px) {
+            .app-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: 60vh;
+            }
+            
+            .map-container {
+                height: 40vh;
+            }
+
+            .route-info {
+                left: 10px;
+                right: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-box">
+            <div class="login-logo">🏴󠁧󠁢󠁳󠁣󠁴󠁿 Highland Journey</div>
+            <p class="login-subtitle">Entra para sincronizar a tua viagem</p>
+            
+            <div id="loginForm">
+                <input type="email" id="emailInput" class="login-input" placeholder="O teu email">
+                <input type="password" id="passwordInput" class="login-input" placeholder="Password">
+                <button class="login-btn" onclick="loginWithEmail()">Entrar</button>
+                
+                <div class="login-divider">ou</div>
+                
+                <button class="login-btn google" onclick="loginWithGoogle()">
+                    <svg width="18" height="18" viewBox="0 0 18 18">
+                        <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
+                        <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+                        <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707 0-.593.102-1.17.282-1.709V4.958H.957C.347 6.173 0 7.548 0 9c0 1.452.348 2.827.957 4.042l3.007-2.335z"/>
+                        <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
+                    </svg>
+                    Continuar com Google
+                </button>
+            </div>
+
+            <div id="registerForm" style="display: none;">
+                <input type="email" id="regEmailInput" class="login-input" placeholder="O teu email">
+                <input type="password" id="regPasswordInput" class="login-input" placeholder="Password (mínimo 6 caracteres)">
+                <button class="login-btn" onclick="registerWithEmail()">Criar Conta</button>
+                
+                <div class="login-divider">ou</div>
+                
+                <button class="login-btn google" onclick="loginWithGoogle()">
+                    <svg width="18" height="18" viewBox="0 0 18 18">
+                        <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
+                        <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+                        <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707 0-.593.102-1.17.282-1.709V4.958H.957C.347 6.173 0 7.548 0 9c0 1.452.348 2.827.957 4.042l3.007-2.335z"/>
+                        <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
+                    </svg>
+                    Continuar com Google
+                </button>
+            </div>
+
+            <p class="login-switch">
+                <span id="switchText">Não tens conta?</span>
+                <a onclick="toggleLoginRegister()" id="switchLink">Criar conta</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">A carregar...</div>
+        </div>
+    </div>
+
+    <div class="app-container" id="appContainer" style="display: none;">
+        <aside class="sidebar">
+            <header class="app-header">
+                <h1>Highland Journey</h1>
+                <p class="subtitle">Sincronizado na Cloud</p>
+                <div class="user-info">
+                    <div>
+                        <div class="user-email" id="userEmail"></div>
+                        <button class="logout-btn" onclick="logout()">Sair</button>
+                    </div>
+                </div>
+                <div class="sync-badge">
+                    <div class="sync-dot" id="syncDot"></div>
+                    <span id="syncStatus">Sincronizado</span>
+                </div>
+            </header>
+
+            <section class="trip-info-section">
+                <label>Nome da Viagem</label>
+                <input type="text" id="tripName" placeholder="A minha aventura escocesa..." onchange="saveTripInfo()">
+            </section>
+
+            <section class="search-section">
+                <label class="search-label">Adicionar Local</label>
+                <div class="search-container">
+                    <input 
+                        type="text" 
+                        id="searchInput" 
+                        class="search-input" 
+                        placeholder="Pesquisa ou clica no mapa..."
+                        autocomplete="off"
+                    >
+                    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.35-4.35"></path>
+                    </svg>
+                    <div id="searchSuggestions" class="search-suggestions"></div>
+                </div>
+                <div class="map-hint">
+                    💡 <strong>Dica:</strong> Clica diretamente no mapa para adicionar um local
+                </div>
+            </section>
+
+            <div class="days-tabs" id="daysTabs">
+                <button class="day-tab active" data-day="1">Dia 1</button>
+                <button class="add-day-btn" onclick="addDay()">+</button>
+            </div>
+
+            <div class="itinerary-container" id="itineraryContainer">
+                <div class="empty-day">
+                    <div class="empty-day-icon">📍</div>
+                    <div class="empty-day-text">Adiciona locais a este dia</div>
+                </div>
+            </div>
+
+            <footer class="stats-footer">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="totalDays">1</div>
+                        <div class="stat-label">Dias</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="totalLocations">0</div>
+                        <div class="stat-label">Locais</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="visitedLocations">0</div>
+                        <div class="stat-label">Visitados</div>
+                    </div>
+                </div>
+                <div class="action-buttons">
+                    <button class="action-btn" onclick="toggleRoute()">
+                        <span id="routeBtnText">Mostrar Rota</span>
+                    </button>
+                    <button class="action-btn" onclick="exportData()">Exportar</button>
+                    <button class="action-btn google-maps" onclick="openInGoogleMaps()">
+                        🗺️ Abrir no Google Maps
+                    </button>
+                </div>
+            </footer>
+        </aside>
+
+        <main class="map-container">
+            <div id="map"></div>
+            <div class="map-overlay">
+                <div class="map-overlay-section">
+                    <div class="map-overlay-title">Modo de Adição</div>
+                    <div>Clica no mapa para adicionar</div>
+                    <div class="map-mode-toggle">
+                        <button class="map-mode-btn active" id="addModeBtn" onclick="toggleMapMode()">Ativo</button>
+                        <button class="map-mode-btn" id="addModeInactive" onclick="toggleMapMode()">Inativo</button>
+                    </div>
+                </div>
+                <div class="map-overlay-section">
+                    <div class="map-overlay-title">Vista do Mapa</div>
+                    <div class="map-mode-toggle">
+                        <button class="map-mode-btn active" id="mapViewBtn" onclick="toggleMapView('street')">Mapa</button>
+                        <button class="map-mode-btn" id="satelliteViewBtn" onclick="toggleMapView('satellite')">Satélite</button>
+                    </div>
+                </div>
+            </div>
+            <div class="route-info" id="routeInfo">
+                <div class="route-info-title">Informação da Rota</div>
+                <div class="route-stats">
+                    <div class="route-stat">
+                        <div class="route-stat-value" id="routeDistance">-</div>
+                        <div class="route-stat-label">Distância</div>
+                    </div>
+                    <div class="route-stat">
+                        <div class="route-stat-value" id="routeTime">-</div>
+                        <div class="route-stat-label">Tempo</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Firebase Configuration - YOU NEED TO REPLACE THIS
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY_HERE",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        // Auth state
+        let currentUser = null;
+        let isLoginMode = true;
+
+        // App state
+        let tripData = {
+            name: '',
+            days: [{ number: 1, locations: [] }],
+            currentDay: 1
+        };
+        
+        let map, markers = [], routeControl = null;
+        let searchTimeout = null;
+        let mapAddMode = true;
+        let draggedItem = null;
+        let showingRoute = false;
+        let streetLayer, satelliteLayer;
+        let currentMapView = 'street';
+
+        // Auth functions
+        function toggleLoginRegister() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('loginForm').style.display = isLoginMode ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = isLoginMode ? 'none' : 'block';
+            document.getElementById('switchText').textContent = isLoginMode ? 'Não tens conta?' : 'Já tens conta?';
+            document.getElementById('switchLink').textContent = isLoginMode ? 'Criar conta' : 'Entrar';
+        }
+
+        async function loginWithEmail() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+            
+            if (!email || !password) {
+                alert('Preenche todos os campos');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+            } catch (error) {
+                console.error('Login error:', error);
+                alert('Erro ao entrar: ' + error.message);
+                showLoading(false);
+            }
+        }
+
+        async function registerWithEmail() {
+            const email = document.getElementById('regEmailInput').value;
+            const password = document.getElementById('regPasswordInput').value;
+            
+            if (!email || !password) {
+                alert('Preenche todos os campos');
+                return;
+            }
+
+            if (password.length < 6) {
+                alert('A password deve ter pelo menos 6 caracteres');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                await auth.createUserWithEmailAndPassword(email, password);
+            } catch (error) {
+                console.error('Register error:', error);
+                alert('Erro ao criar conta: ' + error.message);
+                showLoading(false);
+            }
+        }
+
+        async function loginWithGoogle() {
+            showLoading(true);
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                await auth.signInWithPopup(provider);
+            } catch (error) {
+                console.error('Google login error:', error);
+                alert('Erro ao entrar com Google: ' + error.message);
+                showLoading(false);
+            }
+        }
+
+        async function logout() {
+            if (confirm('Tens a certeza que queres sair?')) {
+                await auth.signOut();
+                document.getElementById('loginScreen').style.display = 'flex';
+                document.getElementById('appContainer').style.display = 'none';
+            }
+        }
+
+        // Auth state listener
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            
+            if (user) {
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'flex';
+                document.getElementById('userEmail').textContent = user.email;
+                
+                if (!map) {
+                    initMap();
+                    setupSearchAutocomplete();
+                }
+                
+                loadFromDatabase();
+            } else {
+                document.getElementById('loginScreen').style.display = 'flex';
+                document.getElementById('appContainer').style.display = 'none';
+            }
+        });
+
+        // Initialize
+        function initMap() {
+            map = L.map('map').setView([56.8167, -4.1833], 7);
+            
+            streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri, Maxar, Earthstar Geographics',
+                maxZoom: 19
+            });
+
+            map.on('click', onMapClick);
+        }
+
+        function toggleMapView(view) {
+            if (view === 'satellite' && currentMapView !== 'satellite') {
+                map.removeLayer(streetLayer);
+                map.addLayer(satelliteLayer);
+                currentMapView = 'satellite';
+                document.getElementById('mapViewBtn').classList.remove('active');
+                document.getElementById('satelliteViewBtn').classList.add('active');
+            } else if (view === 'street' && currentMapView !== 'street') {
+                map.removeLayer(satelliteLayer);
+                map.addLayer(streetLayer);
+                currentMapView = 'street';
+                document.getElementById('satelliteViewBtn').classList.remove('active');
+                document.getElementById('mapViewBtn').classList.add('active');
+            }
+        }
+
+        async function onMapClick(e) {
+            if (!mapAddMode) return;
+            
+            const { lat, lng } = e.latlng;
+            showLoading(true);
+            
+            try {
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`
+                );
+                const data = await response.json();
+                
+                if (data && data.display_name) {
+                    const name = data.name || data.address.road || data.address.town || data.address.city || 'Local sem nome';
+                    addLocationToDay({
+                        name: name,
+                        displayName: data.display_name,
+                        lat: lat,
+                        lon: lng
+                    });
+                }
+            } catch (error) {
+                console.error('Error getting location:', error);
+                alert('Erro ao obter informação do local');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function toggleMapMode() {
+            mapAddMode = !mapAddMode;
+            const activeBtn = document.getElementById('addModeBtn');
+            const inactiveBtn = document.getElementById('addModeInactive');
+            
+            if (mapAddMode) {
+                activeBtn.classList.add('active');
+                inactiveBtn.classList.remove('active');
+            } else {
+                activeBtn.classList.remove('active');
+                inactiveBtn.classList.add('active');
+            }
+            
+            map.getContainer().style.cursor = mapAddMode ? 'crosshair' : 'grab';
+        }
+
+        // Search
+        function setupSearchAutocomplete() {
+            const input = document.getElementById('searchInput');
+            const suggestions = document.getElementById('searchSuggestions');
+            
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                
+                clearTimeout(searchTimeout);
+                
+                if (query.length < 3) {
+                    suggestions.classList.remove('active');
+                    return;
+                }
+                
+                searchTimeout = setTimeout(() => searchLocations(query), 300);
+            });
+            
+            input.addEventListener('blur', () => {
+                setTimeout(() => suggestions.classList.remove('active'), 200);
+            });
+        }
+
+        async function searchLocations(query) {
+            const suggestions = document.getElementById('searchSuggestions');
+            
+            try {
+                const response = await fetch(
+                    `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}, Scotland&limit=5&countrycodes=gb&addressdetails=1`
+                );
+                const results = await response.json();
+                
+                if (results && results.length > 0) {
+                    suggestions.innerHTML = results.map(result => {
+                        const name = result.name || result.address.tourism || result.address.amenity || 
+                                    result.address.building || result.address.road || 
+                                    result.display_name.split(',')[0];
+                        
+                        return `
+                            <div class="suggestion-item" onclick='selectSuggestion(${JSON.stringify({
+                                name: name,
+                                displayName: result.display_name,
+                                lat: parseFloat(result.lat),
+                                lon: parseFloat(result.lon)
+                            })})'>
+                                <div class="suggestion-name">${name}</div>
+                                <div class="suggestion-address">${result.display_name}</div>
+                            </div>
+                        `;
+                    }).join('');
+                    suggestions.classList.add('active');
+                } else {
+                    suggestions.classList.remove('active');
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+            }
+        }
+
+        function selectSuggestion(location) {
+            addLocationToDay(location);
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchSuggestions').classList.remove('active');
+        }
+
+        // Days Management
+        function addDay() {
+            const newDayNumber = tripData.days.length + 1;
+            tripData.days.push({ number: newDayNumber, locations: [] });
+            renderDaysTabs();
+            switchToDay(newDayNumber);
+            updateStats();
+            saveToDatabase();
+        }
+
+        function renderDaysTabs() {
+            const container = document.getElementById('daysTabs');
+            container.innerHTML = tripData.days.map(day => `
+                <button class="day-tab ${day.number === tripData.currentDay ? 'active' : ''}" 
+                        data-day="${day.number}"
+                        onclick="switchToDay(${day.number})">
+                    Dia ${day.number}
+                </button>
+            `).join('') + '<button class="add-day-btn" onclick="addDay()">+</button>';
+        }
+
+        function switchToDay(dayNumber) {
+            tripData.currentDay = dayNumber;
+            renderDaysTabs();
+            renderItinerary();
+            updateMap();
+        }
+
+        // Locations
+        function addLocationToDay(locationData) {
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            
+            const location = {
+                id: Date.now(),
+                name: locationData.name,
+                displayName: locationData.displayName,
+                lat: locationData.lat,
+                lon: locationData.lon,
+                visited: false,
+                day: tripData.currentDay
+            };
+            
+            currentDayData.locations.push(location);
+            renderItinerary();
+            updateMap();
+            updateStats();
+            saveToDatabase();
+        }
+
+        function renderItinerary() {
+            const container = document.getElementById('itineraryContainer');
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            const locations = currentDayData.locations;
+            
+            if (locations.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-day">
+                        <div class="empty-day-icon">📍</div>
+                        <div class="empty-day-text">Adiciona locais a este dia</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = locations.map((loc, index) => `
+                <div class="location-card ${loc.visited ? 'visited' : ''}" 
+                     draggable="true"
+                     data-id="${loc.id}"
+                     ondragstart="dragStart(event)"
+                     ondragover="dragOver(event)"
+                     ondrop="drop(event)"
+                     ondragend="dragEnd(event)">
+                    <div class="location-header">
+                        <div class="location-number">${index + 1}</div>
+                        <div class="location-content">
+                            <div class="location-name">${loc.name}</div>
+                            <div class="location-address">${loc.displayName}</div>
+                        </div>
+                    </div>
+                    <div class="location-actions">
+                        <button class="location-btn visited-btn" onclick="toggleVisited(${loc.id})">
+                            ${loc.visited ? '✓ Visitado' : 'Marcar Visitado'}
+                        </button>
+                        <button class="location-btn remove-btn" onclick="removeLocation(${loc.id})">
+                            Remover
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleVisited(id) {
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            const location = currentDayData.locations.find(loc => loc.id === id);
+            
+            if (location) {
+                location.visited = !location.visited;
+                renderItinerary();
+                updateMap();
+                updateStats();
+                saveToDatabase();
+            }
+        }
+
+        function removeLocation(id) {
+            if (!confirm('Remover este local?')) return;
+            
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            currentDayData.locations = currentDayData.locations.filter(loc => loc.id !== id);
+            
+            renderItinerary();
+            updateMap();
+            updateStats();
+            saveToDatabase();
+            
+            if (showingRoute) {
+                toggleRoute();
+            }
+        }
+
+        // Map
+        function updateMap() {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            const locations = currentDayData.locations;
+            
+            if (locations.length === 0) return;
+            
+            locations.forEach((loc, index) => {
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div class="custom-map-marker ${loc.visited ? 'visited' : ''}">${index + 1}. ${loc.name}</div>`,
+                    iconSize: [null, 36],
+                    iconAnchor: [0, 18]
+                });
+                
+                const marker = L.marker([loc.lat, loc.lon], { icon }).addTo(map);
+                markers.push(marker);
+            });
+            
+            if (locations.length > 0) {
+                const bounds = L.latLngBounds(locations.map(loc => [loc.lat, loc.lon]));
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        function toggleRoute() {
+            if (showingRoute) {
+                hideRoute();
+            } else {
+                showRoute();
+            }
+        }
+
+        function showRoute() {
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            const locations = currentDayData.locations;
+            
+            if (locations.length < 2) {
+                alert('Adiciona pelo menos 2 locais para ver a rota');
+                return;
+            }
+
+            showLoading(true);
+            
+            try {
+                const waypoints = locations.map(loc => L.latLng(loc.lat, loc.lon));
+                
+                routeControl = L.Routing.control({
+                    waypoints: waypoints,
+                    routeWhileDragging: false,
+                    addWaypoints: false,
+                    draggableWaypoints: false,
+                    fitSelectedRoutes: true,
+                    showAlternatives: false,
+                    lineOptions: {
+                        styles: [{
+                            color: '#1a472a',
+                            weight: 4,
+                            opacity: 0.8
+                        }]
+                    },
+                    createMarker: () => null
+                }).addTo(map);
+
+                routeControl.on('routesfound', function(e) {
+                    const route = e.routes[0];
+                    const distance = (route.summary.totalDistance / 1000).toFixed(1);
+                    const time = Math.round(route.summary.totalTime / 60);
+                    
+                    document.getElementById('routeDistance').textContent = distance + ' km';
+                    document.getElementById('routeTime').textContent = time + ' min';
+                    document.getElementById('routeInfo').classList.add('active');
+                    
+                    showLoading(false);
+                });
+
+                routeControl.on('routingerror', function(e) {
+                    console.error('Routing error:', e);
+                    alert('Não foi possível calcular a rota. Usa o botão do Google Maps como alternativa.');
+                    hideRoute();
+                    showLoading(false);
+                });
+
+                showingRoute = true;
+                document.getElementById('routeBtnText').textContent = 'Esconder Rota';
+                
+            } catch (error) {
+                console.error('Error showing route:', error);
+                alert('Erro ao mostrar a rota. Usa o botão do Google Maps.');
+                showLoading(false);
+            }
+        }
+
+        function hideRoute() {
+            if (routeControl) {
+                map.removeControl(routeControl);
+                routeControl = null;
+            }
+            
+            document.getElementById('routeInfo').classList.remove('active');
+            showingRoute = false;
+            document.getElementById('routeBtnText').textContent = 'Mostrar Rota';
+        }
+
+        function openInGoogleMaps() {
+            const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+            const locations = currentDayData.locations;
+            
+            if (locations.length === 0) {
+                alert('Adiciona locais primeiro');
+                return;
+            }
+
+            let url = 'https://www.google.com/maps/dir/';
+            
+            locations.forEach(loc => {
+                url += `${loc.lat},${loc.lon}/`;
+            });
+
+            window.open(url, '_blank');
+        }
+
+        // Drag and Drop
+        function dragStart(e) {
+            draggedItem = e.target;
+            e.target.classList.add('dragging');
+        }
+
+        function dragOver(e) {
+            e.preventDefault();
+            const afterElement = getDragAfterElement(e.currentTarget.parentElement, e.clientY);
+            const dragging = document.querySelector('.dragging');
+            
+            if (afterElement == null) {
+                e.currentTarget.parentElement.appendChild(dragging);
+            } else {
+                e.currentTarget.parentElement.insertBefore(dragging, afterElement);
+            }
+        }
+
+        function drop(e) {
+            e.preventDefault();
+            const draggedId = parseInt(draggedItem.dataset.id);
+            const droppedOnId = parseInt(e.currentTarget.dataset.id);
+            
+            if (draggedId !== droppedOnId) {
+                const currentDayData = tripData.days.find(d => d.number === tripData.currentDay);
+                const draggedIndex = currentDayData.locations.findIndex(loc => loc.id === draggedId);
+                const droppedIndex = currentDayData.locations.findIndex(loc => loc.id === droppedOnId);
+                
+                const [removed] = currentDayData.locations.splice(draggedIndex, 1);
+                currentDayData.locations.splice(droppedIndex, 0, removed);
+                
+                renderItinerary();
+                updateMap();
+                saveToDatabase();
+
+                if (showingRoute) {
+                    hideRoute();
+                    setTimeout(() => showRoute(), 500);
+                }
+            }
+        }
+
+        function dragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.location-card:not(.dragging)')];
+            
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // Stats
+        function updateStats() {
+            const totalLocations = tripData.days.reduce((sum, day) => sum + day.locations.length, 0);
+            const visitedLocations = tripData.days.reduce((sum, day) => 
+                sum + day.locations.filter(loc => loc.visited).length, 0
+            );
+            
+            document.getElementById('totalDays').textContent = tripData.days.length;
+            document.getElementById('totalLocations').textContent = totalLocations;
+            document.getElementById('visitedLocations').textContent = visitedLocations;
+        }
+
+        // Database functions
+        function saveTripInfo() {
+            tripData.name = document.getElementById('tripName').value;
+            saveToDatabase();
+        }
+
+        async function saveToDatabase() {
+            if (!currentUser) return;
+            
+            try {
+                updateSyncStatus('A guardar...', true);
+                
+                const userRef = database.ref('trips/' + currentUser.uid);
+                await userRef.set({
+                    ...tripData,
+                    lastUpdated: Date.now()
+                });
+                
+                updateSyncStatus('Sincronizado', false);
+            } catch (error) {
+                console.error('Error saving to database:', error);
+                updateSyncStatus('Erro ao guardar', false);
+            }
+        }
+
+        async function loadFromDatabase() {
+            if (!currentUser) return;
+            
+            try {
+                showLoading(true);
+                
+                const userRef = database.ref('trips/' + currentUser.uid);
+                const snapshot = await userRef.once('value');
+                const data = snapshot.val();
+                
+                if (data) {
+                    tripData = data;
+                    document.getElementById('tripName').value = tripData.name || '';
+                    renderDaysTabs();
+                    renderItinerary();
+                    updateMap();
+                    updateStats();
+                }
+                
+                // Listen for real-time updates
+                userRef.on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data && data.lastUpdated > tripData.lastUpdated) {
+                        tripData = data;
+                        document.getElementById('tripName').value = tripData.name || '';
+                        renderDaysTabs();
+                        renderItinerary();
+                        updateMap();
+                        updateStats();
+                    }
+                });
+                
+            } catch (error) {
+                console.error('Error loading from database:', error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(tripData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `viagem-escocia-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // UI Helpers
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+
+        function updateSyncStatus(message, syncing) {
+            document.getElementById('syncStatus').textContent = message;
+            const dot = document.getElementById('syncDot');
+            if (syncing) {
+                dot.classList.add('syncing');
+            } else {
+                dot.classList.remove('syncing');
+            }
+        }
+    </script>
+</body>
+</html>
